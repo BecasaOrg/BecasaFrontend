@@ -6,19 +6,18 @@ import l from './Landing.module.css'
 import { LinkButton, Modal, Icon } from '../components/ui/ui'
 import { PageHero, SectionHead, BecasaBanner, FinalCta, Photo, StoriesMarquee } from '../components/SiteBlocks'
 import { hero, heroPhotos, offer, stories, waLink } from '../data/asa'
-import { img } from '../data/becasa'
-import { useSession } from '../lib/app'
+import { img, promoActive } from '../data/becasa'
 
 const POPUP_KEY = 'asa-popup-2026'
 
 /** Inicio de athleticsa.com (Fase 1), con la línea gráfica de BECASA Camp. */
 export default function Home() {
   const [popup, setPopup] = useState(false)
-  const user = useSession()
-  const reg = user ? '/becasa/registrate?camp=bucaramanga' : '/becasa/crea-tu-perfil?camp=bucaramanga'
+  const reg = '/becasa#campamentos'
 
   // Ventana emergente al entrar a la web (una vez por sesión).
   useEffect(() => {
+    if (!promoActive()) return
     let seen = false
     try { seen = sessionStorage.getItem(POPUP_KEY) === '1' } catch { /* sin almacenamiento */ }
     if (seen) return
@@ -53,13 +52,13 @@ export default function Home() {
         }
       />
 
-      <Modal open={popup} onClose={closePopup} label="BECASA Camp 2026 en Bucaramanga" width={560} dark>
-        <a className={l.popup} href="/becasa/bucaramanga" onClick={closePopup}>
+      <Modal open={popup} onClose={closePopup} label="BECASA Camp 2026" width={560} dark>
+        <a className={l.popup} href="/becasa#campamentos" onClick={closePopup}>
           <img src={img('popup/popup-2026.webp')} width={868} height={792} alt="¡Entra en el juego! Crea tu perfil y regístrate. BECASA Camp 2026, noviembre 7 y 8" />
         </a>
         <div className={l.popupActions}>
-          <LinkButton href={reg} onClick={closePopup}>Crear perfil y registrarme</LinkButton>
-          <LinkButton variant="ghost" href="/becasa/bucaramanga" onClick={closePopup}>Ver campamento</LinkButton>
+          <LinkButton href={reg} onClick={closePopup}>Registrarme</LinkButton>
+          <LinkButton variant="ghost" href="/becasa#campamentos" onClick={closePopup}>Ver campamentos</LinkButton>
         </div>
       </Modal>
 

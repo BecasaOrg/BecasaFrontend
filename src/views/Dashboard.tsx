@@ -6,8 +6,9 @@ import a from './Auth.module.css'
 import { Button, Icon, LinkButton, Modal, Pill } from '../components/ui/ui'
 import { waLink, waBecasa, WA_MSG } from '../data/asa'
 import Faq from '../components/Faq'
-import { badgeEvents, camps, cop, img, sports } from '../data/becasa'
-import { auth, go, useSession, useSessionLoaded, slugForApiCamp, type Athlete } from '../lib/app'
+import { badgeEvents, cop, img, sports } from '../data/becasa'
+import { auth, go, useSession, useSessionLoaded, type Athlete } from '../lib/app'
+import { toCamp } from '../lib/camps'
 import { getCountries, updateProfile } from '../app/actions'
 import type { ApiPlace, ApiRegistration } from '../lib/types'
 import PayModal from '../components/PayModal'
@@ -91,9 +92,9 @@ export default function Dashboard({ tab: tabParam }: { tab?: string }) {
   const ph = phases[phase]
   const toggle = (id: string, file?: string) => auth.patch({ done: { ...user.done, [id]: file ? true : !user.done[id] }, files: file ? { ...user.files, [id]: file } : user.files })
   const fmt = (iso: string) => { try { return new Date(iso + 'T12:00:00').toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) } catch { return iso } }
-  // Inscripciones reales (backend) con el contenido del campamento del sitio cuando existe.
-  const regs = user.apiRegistrations.map(r => ({ r, camp: camps.find(c => c.slug === slugForApiCamp(r.camp ?? { id: r.camp_id })) }))
-  const campName = (x: (typeof regs)[number]) => (x.camp ? `BECASA Camp 2026 · ${x.camp.city}` : x.r.camp?.name ?? 'Campamento')
+  // Inscripciones reales con los datos del campamento que devuelve el backend.
+  const regs = user.apiRegistrations.map(r => ({ r, camp: r.camp ? toCamp(r.camp) : undefined }))
+  const campName = (x: (typeof regs)[number]) => x.r.camp?.name ?? 'Campamento'
   const pending = (user.badgeRequests ?? []).filter(r => r.status === 'review')
 
   return (
@@ -165,7 +166,7 @@ export default function Dashboard({ tab: tabParam }: { tab?: string }) {
           <p className={`display ${s.welcomeText}`}>Bienvenido de vuelta a <span>BECASA</span></p>
           <div className={s.promos}>
             <a className={s.promoImg} href="/servicios"><picture><source media="(max-width: 699px)" srcSet={img('banner/banner-beca-mobile.webp')} /><img src={img('banner/banner-beca.webp')} alt="Ellos no llegaron aquí por suerte. Inicia tu proceso ahora hacia una beca a EE. UU." /></picture></a>
-            <a className={s.promoImg} href="/becasa/bucaramanga"><picture><source media="(max-width: 699px)" srcSet={img('banner/banner-eventos-mobile.webp')} /><img src={img('banner/banner-eventos.webp')} alt="¡Mira los eventos! Regístrate en tu favorito. BECASA Camp 2026" /></picture></a>
+            <a className={s.promoImg} href="/becasa#campamentos"><picture><source media="(max-width: 699px)" srcSet={img('banner/banner-eventos-mobile.webp')} /><img src={img('banner/banner-eventos.webp')} alt="¡Mira los eventos! Regístrate en tu favorito. BECASA Camp 2026" /></picture></a>
           </div>
 
           <div className={s.panel}>
@@ -234,7 +235,7 @@ export default function Dashboard({ tab: tabParam }: { tab?: string }) {
                     </article>
                   )
                 }) : (
-                  <div className={s.empty}><h3>Aún no tienes inscripciones</h3><p>BECASA Camp Bucaramanga: 7 y 8 de noviembre.</p><LinkButton href="/becasa/registrate?camp=bucaramanga">Inscribirme</LinkButton></div>
+                  <div className={s.empty}><h3>Aún no tienes inscripciones</h3><p>Mira los campamentos disponibles e inscríbete.</p><LinkButton href="/becasa#campamentos">Ver campamentos</LinkButton></div>
                 )}
               </div>
             )}
@@ -252,7 +253,7 @@ export default function Dashboard({ tab: tabParam }: { tab?: string }) {
                     ['Datos del acudiente', !!user.acudiente, 'event'],
                   ] as const).map(([n, ok, where]) => (
                     <li key={n} className={ok ? s.ok : ''}><span className={s.tick}>{ok && Icon.check}</span><span>{n}</span>
-                      {!ok && (where === 'edit' ? <Button size="sm" variant="dark" onClick={() => setEdit(true)}>Completar</Button> : <LinkButton size="sm" variant="dark" href="/becasa/registrate?camp=bucaramanga">Completar</LinkButton>)}
+                      {!ok && (where === 'edit' ? <Button size="sm" variant="dark" onClick={() => setEdit(true)}>Completar</Button> : <LinkButton size="sm" variant="dark" href="/becasa#campamentos">Completar</LinkButton>)}
                     </li>
                   ))}
                 </ul>

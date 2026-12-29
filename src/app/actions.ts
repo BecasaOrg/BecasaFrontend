@@ -165,10 +165,18 @@ export async function getCities(stateId: number): Promise<ApiPlace[]> {
 
 /* ---------------- Campamentos ---------------- */
 
+/** Todos los campamentos del backoffice (públicos, sin sesión). Lanza un error si el backend falla, para no confundirlo con "no hay campamentos". */
 export async function getApiCamps(): Promise<ApiCamp[]> {
-  const r = await api<{ data?: ApiCamp[] } | ApiCamp[]>('/camps', { revalidate: 300 })
-  if (!r.ok) return []
-  return Array.isArray(r.data) ? r.data : r.data?.data ?? []
+  const all: ApiCamp[] = []
+  for (let page = 1, last = 1; page <= last && page <= 20; page++) {
+    const r = await api<{ data?: ApiCamp[]; last_page?: number } | ApiCamp[] | null>(`/camps?page=${page}`, { auth: false, revalidate: 300 })
+    if (!r.ok || !r.data) throw new Error(`GET /camps respondió ${r.status}`)
+    if (Array.isArray(r.data)) return r.data
+    if (!Array.isArray(r.data.data)) throw new Error('GET /camps: respuesta inesperada')
+    all.push(...r.data.data)
+    last = Number(r.data.last_page ?? 1)
+  }
+  return all
 }
 
 /* ---------------- Inscripción a un campamento ---------------- */

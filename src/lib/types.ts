@@ -28,9 +28,14 @@ export type ApiCamp = {
   registration_end_date?: string | null
   price: string | number
   extraordinary_price?: string | number | null
-  capacity?: number | null
+  extraordinary_price_from?: string | null
+  schedule?: string | null
+  address?: string | null
+  min_age?: string | number | null
+  max_age?: string | number | null
+  capacity?: string | number | null
   sport_type?: string | null
-  is_active?: boolean
+  is_active?: boolean | string | number
   city?: { id: number; name: string; state?: { name: string; country?: { name: string } } } | null
   available_spots?: number
   user_is_registered?: boolean

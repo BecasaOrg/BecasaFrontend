@@ -7,7 +7,7 @@ import Experience from '../components/Experience'
 import { BecasaBanner } from '../components/SiteBlocks'
 import Faq from '../components/Faq'
 import Video from '../components/Video'
-import { camps, cop, img, sports, valueProps, brands } from '../data/becasa'
+import { cop, img, promoActive, sports as baseSports, valueProps, brands, type Camp } from '../data/becasa'
 import { waBecasa } from '../data/asa'
 import c from './CampDetail.module.css'
 import { campStatus, daysUntil, useSession } from '../lib/app'
@@ -15,15 +15,20 @@ import { campStatus, daysUntil, useSession } from '../lib/app'
 // pos: encuadre en celular para que se vean los rostros (ajuste 14 dic).
 const slidePos: Record<number, string> = { 12: '69% center', 13: '67% center', 14: '77% center', 15: '87% center', 16: '84% center' }
 const slides = [12, 13, 14, 15, 16].map(n => ({ src: img(`slider/slide${n}.webp`), sm: img(`slider/slide${n}-sm.webp`), pos: slidePos[n] }))
-const camp = camps[0]
 
-export default function Landing() {
+/** `camps`: campamentos vigentes del backoffice (null si no se pudieron cargar). */
+export default function Landing({ camps: loaded }: { camps: Camp[] | null }) {
+  const camps = loaded ?? []
+  // Destacado: el próximo con inscripciones abiertas o, si no hay, el más cercano.
+  const camp: Camp | undefined = camps.find(c => campStatus(c).kind === 'open') ?? camps[0]
+  // Pestañas: los deportes del sitio y cualquier otro que tenga un campamento vigente.
+  const sports = [...new Set([...baseSports, ...camps.map(c => c.sport)])]
   const [slide, setSlide] = useState(0)
-  const [sport, setSport] = useState('Voleibol')
-  const status = campStatus(camp)
+  const [sport, setSport] = useState(camp?.sport ?? 'Voleibol')
+  const status = camp && campStatus(camp)
   const user = useSession()
   const reg = (slug: string) => (user ? `/becasa/registrate?camp=${slug}` : `/becasa/crea-tu-perfil?camp=${slug}`)
-  const days = daysUntil(camp.dates.start)
+  const days = camp ? daysUntil(camp.dates.start) : 0
 
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -44,7 +49,7 @@ export default function Landing() {
         <div className={s.shade} />
         <div className={`container ${s.heroInner}`}>
           <div>
-            <h1 id="hero-title" className={`display ${s.heroTitle}`}>BECASA Camp 2026<span>Próxima parada: Bucaramanga</span></h1>
+            <h1 id="hero-title" className={`display ${s.heroTitle}`}>BECASA Camp{camp && ` ${camp.year}`}<span>{camp ? `Próxima parada: ${camp.city}` : 'Nuevas fechas muy pronto'}</span></h1>
             <p className={s.heroText}>Tu talento no es suficiente si no sabes qué hacer con él. BECASA Camp te da <strong>claridad, mentoría y herramientas</strong> para convertirlo en un camino real donde combinas la academia y el deporte.</p>
             <div className={s.heroActions}>
               <LinkButton href="#campamentos" onClick={e => { e.preventDefault(); document.getElementById('campamentos')?.scrollIntoView({ behavior: 'smooth' }) }}>Ver deportes y fechas {Icon.arrow}</LinkButton>
@@ -54,13 +59,14 @@ export default function Landing() {
             </div>
           </div>
 
+          {camp && status ? (
           <aside className={s.ticket} aria-label="Próximo campamento">
             <div className={s.ticketHead}>
               <small>Próximo campamento</small>
               {days > 0 && <Pill>Faltan {days} días</Pill>}
             </div>
             <div className={s.ticketMain}>
-              <div className={s.date}><b>7–8</b><span>Nov</span></div>
+              <div className={s.date}><b>{camp.dates.days}</b><span>{camp.dates.month}</span></div>
               <div>
                 <p className={s.ticketCity}>{camp.city}</p>
                 <p>{camp.venue.name}</p>
@@ -69,19 +75,24 @@ export default function Landing() {
             </div>
             <p className={`${s.status} ${status.kind === 'open' ? s.open : ''}`}>{status.label}</p>
             {status.tier && (
-              <div className={s.price}><small>{status.kind === 'soon' ? 'Registro regular desde' : status.tier.name}</small><b>{cop(status.tier.amount)} <small>COP</small></b></div>
+              <div className={s.price}><small>{status.kind === 'soon' ? 'Registro desde' : status.tier.name}</small><b>{cop(status.tier.amount)} <small>COP</small></b></div>
             )}
-            <LinkButton className={s.ticketCta} variant="dark" href={reg(camp.slug)}>
-              {status.kind === 'open' ? 'Inscríbete ahora' : user ? 'Inscribirme' : 'Crea tu perfil y reserva tu lugar'}
-            </LinkButton>
+            {status.kind === 'open'
+              ? <LinkButton className={s.ticketCta} variant="dark" href={reg(camp.slug)}>Inscríbete ahora</LinkButton>
+              : <LinkButton className={s.ticketCta} variant="dark" href={`/becasa/${camp.slug}`}>Ver campamento</LinkButton>}
           </aside>
+          ) : (
+          <aside className={s.ticket} aria-label="Próximo campamento">
+            <div className={s.ticketHead}><small>Próximo campamento</small></div>
+            <div><p className={s.soonTitle}>Muy pronto</p><p>Estamos preparando las próximas fechas. Crea tu perfil y marca tu deporte: te avisamos apenas se abra un campamento.</p></div>
+            <LinkButton className={s.ticketCta} variant="dark" href="/becasa/crea-tu-perfil">Crea tu perfil</LinkButton>
+          </aside>
+          )}
         </div>
       </section>
 
       {/* BANNER BUCARAMANGA (en móvil se usa la pieza vertical) */}
-      <div className={`container ${s.bannerWrap}`}>
-        <BecasaBanner section={false} />
-      </div>
+      {promoActive() && <div className={`container ${s.bannerWrap}`}><BecasaBanner section={false} /></div>}
 
 
       {/* INTRO + PROPUESTA DE VALOR */}
@@ -121,26 +132,32 @@ export default function Landing() {
                   <div className={s.campTop}>
                     <div className={s.badge}><img src={img('icons/becasa-ok.svg')} alt="BECASA Camp" /></div>
                     <div>
-                      <h3 className="display">BECASA Camp 2026 · {c.city}</h3>
-                      <p>{c.sport} · {c.dates.long}</p>
+                      <h3 className="display">{c.name}</h3>
+                      <p>{c.sport} · {c.city} · {c.dates.long}</p>
                     </div>
                   </div>
                   <dl className={s.facts}>
                     <div><dt>Lugar</dt><dd>{c.venue.name}</dd></div>
                     <div><dt>Horario</dt><dd>{c.hours ?? <Pending />}</dd></div>
-                    <div><dt>Rutas</dt><dd>Discovery 11–14 · Performance 15–25 {c.pending.includes('rutas') && <Pending />}</dd></div>
-                    <div><dt>Cupos</dt><dd>{c.seats ?? <Pending />}</dd></div>
+                    <div><dt>Rutas</dt><dd>{c.routes.map(r => `${r.name.replace(/^Ruta /, '')} ${r.agesShort}`).join(' · ')}</dd></div>
+                    <div><dt>Cupos</dt><dd>{c.seats === undefined ? <Pending /> : c.seats > 0 ? `${c.seats} disponibles` : 'Agotados'}</dd></div>
                   </dl>
                   <div className={s.campBottom}>
                     <p className={s.status}>{st.label}{st.tier && ` · ${cop(st.tier.amount)} COP`}</p>
                     <div className={s.campActions}>
                       <LinkButton variant="light" href={`/becasa/${c.slug}`}>Información</LinkButton>
-                      <LinkButton href={reg(c.slug)}>Regístrate</LinkButton>
+                      {st.kind === 'open' && <LinkButton href={reg(c.slug)}>Regístrate</LinkButton>}
                     </div>
                   </div>
                 </article>
               )
-            }) : (
+            }) : loaded === null ? (
+              <div className={s.emptySport}>
+                <h3>No pudimos cargar los campamentos</h3>
+                <p>Intenta de nuevo en unos minutos o escríbenos por WhatsApp y te contamos las próximas fechas.</p>
+                <LinkButton href={waBecasa()} target="_blank" rel="noreferrer">Escribir por WhatsApp</LinkButton>
+              </div>
+            ) : (
               <div className={s.emptySport}>
                 <h3>{sport}: muy pronto</h3>
                 <p>Aún no hay fechas de BECASA Camp para {sport.toLowerCase()}. Crea tu perfil y marca tu deporte: te avisamos apenas se abra un campamento.</p>

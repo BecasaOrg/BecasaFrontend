@@ -30,7 +30,7 @@ Requiere Node 20 o superior. Los scripts de `package.json` solo llaman a `next` 
 | `src/middleware.ts` | Protege `/dashboard`. |
 | `src/views/` | Páginas del diseño (Home, Landing, CampDetail, Auth, Dashboard…). |
 | `src/components/` | Header, Footer, WhatsApp, cookies, `PayModal` (Mercado Pago), `SiteShell`. |
-| `src/lib/app.ts` | Sesión del lado del navegador (`useSession`, `auth.refresh()`), navegación (`go`) y relación campamento del sitio ↔ backend. |
+| `src/lib/app.ts` | Sesión del lado del navegador (`useSession`, `auth.refresh()`), navegación (`go`) y estado de inscripciones por fecha. |
 | `src/data/becasa.ts`, `src/data/asa.ts` | Contenido (textos, campamentos, precios por periodo, entrenadores, FAQ). |
 
 ## Rutas
@@ -39,8 +39,8 @@ Requiere Node 20 o superior. Los scripts de `package.json` solo llaman a `next` 
 |---|---|---|
 | `/` | Inicio | — |
 | `/nuestra-historia`, `/servicios` | Contenido | — |
-| `/becasa` | Landing BECASA | — |
-| `/becasa/[slug]` (`/becasa/bucaramanga`) | Campamento | — |
+| `/becasa` | Landing BECASA | `GET /camps` |
+| `/becasa/[ciudad-id]` (ej. `/becasa/cali-8`) | Campamento | `GET /camps` |
 | `/becasa/crea-tu-perfil` | Crear perfil | `POST /register`, países/departamentos/ciudades |
 | `/becasa/login` | Ingresar | `POST /login` |
 | `/becasa/registrate?camp=` | Inscripción al campamento | `GET /camps`, `POST /discounts`, `POST /registrations` |
@@ -53,7 +53,8 @@ Las URLs del sitio anterior redirigen a las nuevas (`next.config.ts`): `/becasa/
 ## Cómo se conecta con el backend
 
 - **Sesión:** `login`/`register` reciben el token de Sanctum y lo guardan en la cookie `auth_token` (httpOnly, `secure` en producción). El navegador nunca lo ve ni lo guarda en `localStorage`.
-- **Campamentos:** el contenido (textos, fotos, rutas) está en `src/data/becasa.ts`. El `camp_id` del backend se busca por ciudad (`Bucaramanga`), o se fija con `NEXT_PUBLIC_CAMP_IDS=bucaramanga:3`.
+- **Campamentos:** se leen del backoffice (`GET /camps`) en el servidor y se renuevan cada 5 minutos. `src/lib/camps.ts` los convierte al formato del sitio y muestra solo los activos que no han terminado. En `src/data/becasa.ts` quedan los textos y fotos de cada ruta. El registro extraordinario solo se muestra si el campamento tiene `extraordinary_price_from`.
+- **Ventana emergente y banners de BECASA:** sus imágenes tienen fecha, así que dejan de mostrarse después de `PROMO_UNTIL` (`src/data/becasa.ts`).
 - **Inscripción:** se envían los campos que exige `RegistrationController@store`. El `user_id` sale de la sesión en el servidor, nunca del formulario. Los datos de la última inscripción se reutilizan para no volver a pedirlos (salvo el certificado de EPS).
   Mapeos: nivel `Formativo/escolar → principiante`, `Club/liga → intermedio`, `Departamental` y `Selección nacional → avanzado`; género `Femenino → F`, `Masculino → M`, `Prefiero no decir → Other`.
 - **Pago:** al inscribirse, el backend crea una preferencia de Mercado Pago y el sitio muestra **Pagar ahora** (checkout de MP). Desde el tablero se paga cada cuota con el **Card Payment Brick** (campos alojados por MP). El valor de la cuota lo calcula el servidor a partir de la inscripción.
@@ -64,7 +65,6 @@ Las URLs del sitio anterior redirigen a las nuevas (`next.config.ts`): `/becasa/
 |---|---|
 | `API_URL` | URL de la API (por defecto `https://athleticscholarshipagency.com/api`). Solo servidor. |
 | `NEXT_PUBLIC_MP_PUBLIC_KEY` | Llave **pública** de Mercado Pago para el Card Payment Brick. |
-| `NEXT_PUBLIC_CAMP_IDS` | Opcional. `slug:id` del campamento en el backend, separados por coma. |
 | `NEXT_PUBLIC_GA_ID` | Opcional. Google Analytics 4; solo carga si el usuario acepta cookies. |
 | `NEXT_PUBLIC_GOOGLE_LOGIN` | `true` para activar "Ingresar con Google" (requiere Socialite configurado en el backend con `FRONTEND_URL`). |
 | `NEXT_PUBLIC_API_ORIGIN` | Opcional. Origen del backend para el botón de Google. |

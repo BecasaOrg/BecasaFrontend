@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode, type CSSProperties } from 'react'
 import s from '../views/Site.module.css'
 import { LinkButton, Icon, Modal, Pending } from './ui/ui'
 import { waLink } from '../data/asa'
-import { img } from '../data/becasa'
+import { img, promoActive } from '../data/becasa'
 import { useAutoRail } from '../lib/rail'
 
 /**
@@ -83,12 +83,13 @@ export function SectionHead({ kicker, title, lead, light }: { kicker?: string; t
 
 /** Banner de BECASA Camp. Escritorio 1868×242; celular 1028×242 ("Entra en el juego"). */
 export function BecasaBanner({ section = true }: { section?: boolean }) {
+  if (!promoActive()) return null
   const inner = (
     <>
-      <a className={`${s.banner} ${s.bannerDesk}`} href="/becasa/bucaramanga" aria-label="BECASA Camp 2026 en Bucaramanga, 7 y 8 de noviembre: crea tu perfil y regístrate">
+      <a className={`${s.banner} ${s.bannerDesk}`} href="/becasa#campamentos" aria-label="BECASA Camp 2026 en Bucaramanga, 7 y 8 de noviembre: crea tu perfil y regístrate">
         <img src={img('banner/banner-bucaramanga.webp')} width={1868} height={242} alt="Cupos limitados. Crea tu perfil y regístrate. BECASA Camp 2026, noviembre 7 y 8" loading="lazy" />
       </a>
-      <a className={`${s.banner} ${s.bannerMob}`} href="/becasa/bucaramanga" aria-label="BECASA Camp 2026: entra en el juego, crea tu perfil y regístrate">
+      <a className={`${s.banner} ${s.bannerMob}`} href="/becasa#campamentos" aria-label="BECASA Camp 2026: entra en el juego, crea tu perfil y regístrate">
         <img src={img('banner/banner-becasa-mobile.webp')} width={1028} height={242} alt="¡Entra en el juego! Crea tu perfil y regístrate. Por sexta vez en Colombia, BECASA Camp 2026" loading="lazy" />
       </a>
     </>

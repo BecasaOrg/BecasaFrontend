@@ -11,17 +11,17 @@ import CookieBanner from './CookieBanner'
 import { initReveal } from '../lib/reveal'
 import { applySeo } from '../lib/seo'
 import { auth, setRouter } from '../lib/app'
-import { camps } from '../data/becasa'
 
 const BAND = ['/becasa/crea-tu-perfil', '/becasa/login', '/becasa/registrate']
-const HERO = ['/', '/nuestra-historia', '/servicios', '/becasa', '/fundacion-asa-mas', ...camps.map(c => `/becasa/${c.slug}`)]
+const HERO = ['/', '/nuestra-historia', '/servicios', '/becasa', '/fundacion-asa-mas']
+const CAMP = /^\/becasa\/[^/]+$/ // página de un campamento
 
 /** Estructura común: header, footer, botones flotantes, aviso de cookies y animaciones de entrada. */
 export default function SiteShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '/'
   const router = useRouter()
   const band = BAND.includes(pathname)
-  const solid = band || !HERO.includes(pathname)
+  const solid = band || !(HERO.includes(pathname) || CAMP.test(pathname))
 
   useEffect(() => { setRouter(router) }, [router])
   useEffect(() => { auth.refresh() }, [])

@@ -14,7 +14,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // URLs del sitio anterior → nuevas rutas
-      { source: '/becasa/informacion', destination: '/becasa/bucaramanga', permanent: false },
+      { source: '/becasa/informacion', destination: '/becasa', permanent: false },
+      // Los campamentos ahora vienen del backoffice y su dirección es /becasa/ciudad-id
+      { source: '/becasa/bucaramanga', destination: '/becasa', permanent: false },
       { source: '/dashboard/perfil', destination: '/dashboard?tab=perfil', permanent: false },
       { source: '/disciplinas', destination: '/servicios', permanent: false },
       { source: '/unete', destination: '/servicios', permanent: false },
