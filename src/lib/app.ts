@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Camp, PriceTier } from '../data/becasa'
-import { camps } from '../data/becasa'
-import type { ApiCamp, ApiRegistration } from './types'
+import type { ApiRegistration } from './types'
 import { getSession, logout as logoutAction } from '../app/actions'
 
 /* ============================================================
@@ -24,8 +23,6 @@ export type Athlete = {
   documento?: string; experiencia?: string; posicion?: string[]; nivel?: string; talla?: string
   club?: string; colegio?: string; eps?: string; alimentacion?: string; medica?: string
   acudiente?: string; acudienteTel?: string; acudienteMail?: string; comentarios?: string
-  /** Slugs de los campamentos del sitio en los que está inscrito. */
-  registrations: string[]
   /** Inscripciones tal como las devuelve el backend (estado de pago, valor, cuotas). */
   apiRegistrations: ApiRegistration[]
   badges: { event: string; year: string; city: string }[]
@@ -40,24 +37,6 @@ const GENDER_FROM_API: Record<string, string> = { F: 'Femenino', M: 'Masculino',
 /** Niveles del diseño → valores que acepta el backend (principiante | intermedio | avanzado). */
 export const LEVEL_TO_API: Record<string, string> = {
   'Formativo / escolar': 'principiante', 'Club / liga': 'intermedio', Departamental: 'avanzado', 'Selección nacional': 'avanzado',
-}
-
-/* ---------- Relación campamento del sitio ↔ campamento del backend ---------- */
-const norm = (s?: string | null) => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-const envIds: Record<string, number> = Object.fromEntries(
-  (process.env.NEXT_PUBLIC_CAMP_IDS ?? '').split(',').map(x => x.split(':').map(s => s.trim())).filter(([k, v]) => k && Number(v)).map(([k, v]) => [k, Number(v)]),
-)
-/** Devuelve el slug del sitio para un campamento del backend (por NEXT_PUBLIC_CAMP_IDS o por ciudad/nombre). */
-export function slugForApiCamp(c: { id: number; name?: string | null; city?: { name: string } | null } | null | undefined): string | undefined {
-  if (!c) return undefined
-  const byEnv = Object.entries(envIds).find(([, id]) => id === Number(c.id))
-  if (byEnv) return byEnv[0]
-  return camps.find(x => norm(c.city?.name) === norm(x.city) || norm(c.name).includes(norm(x.city)))?.slug
-}
-/** Busca el campamento del backend que corresponde a un slug del sitio. */
-export function apiCampFor(slug: string, list: ApiCamp[]): ApiCamp | undefined {
-  if (envIds[slug]) return list.find(c => Number(c.id) === envIds[slug])
-  return list.find(c => slugForApiCamp(c) === slug)
 }
 
 /* ---------- Sesión ---------- */
@@ -86,7 +65,6 @@ function toAthlete(s: NonNullable<Awaited<ReturnType<typeof getSession>>>): Athl
     eps: undefined,
     medica: str(last?.medical_conditions ?? last?.dietary_restrictions),
     acudiente: str(last?.guardian_name), acudienteTel: str(last?.guardian_phone), acudienteMail: str(last?.guardian_email),
-    registrations: regs.map(r => slugForApiCamp(r.camp ?? { id: r.camp_id })).filter((x): x is string => !!x),
     apiRegistrations: regs,
     badges: [], done: {}, files: {},
   }
@@ -136,8 +114,9 @@ export function campStatus(c: Camp, now = today()): CampStatus {
     return { kind: 'soon', label: `Inscripciones desde el ${opens}`, tier: c.prices[0] }
   }
   if (now > endOf(c.registration.closes)) return { kind: 'closed', label: 'Inscripciones cerradas' }
-  const tier = c.prices.find(t => tierState(t, now) === 'active') ?? c.prices[c.prices.length - 1]
-  return { kind: 'open', label: `Inscripciones abiertas · ${tier.name}`, tier }
+  if (c.seats !== undefined && c.seats <= 0) return { kind: 'closed', label: 'Cupos agotados' }
+  const tier = c.prices.find(t => tierState(t, now) === 'active') ?? (c.prices[c.prices.length - 1] as PriceTier | undefined)
+  return { kind: 'open', label: tier ? `Inscripciones abiertas · ${tier.name}` : 'Inscripciones abiertas', tier }
 }
 
 export function daysUntil(dateStr: string, now = today()) {

@@ -45,6 +45,7 @@
 .date b { font-size: 2.3rem; font-weight: 900; }
 .date span { font-size: 1rem; font-weight: 800; color: var(--white); letter-spacing: .08em; }
 .ticketMain .ticketCity { color: var(--blue); margin: 0; line-height: 1; font-family: var(--font-display); font-weight: 900; font-size: 1.9rem; text-transform: uppercase; }
+.soonTitle { color: var(--blue); font-family: var(--font-display); font-weight: 900; font-size: 1.9rem; text-transform: uppercase; line-height: 1; margin-bottom: 8px; }
 .ticketMain p { font-size: var(--fs-small); color: var(--ink-soft); margin-top: 4px; }
 .status { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); font-weight: 700; padding: 10px 12px; border-radius: 12px; background: var(--gray-100); }
 .status::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px rgba(1,4,35,.12); flex: none; }
@@ -86,6 +87,7 @@
 .sportTabs button[aria-selected="true"] { background: var(--lime); color: var(--blue); }
 .sportTabs button .count { margin-left: 6px; font-size: .75em; opacity: .7; }
 
+.campCard + .campCard { margin-top: 20px; }
 .campCard {
   display: grid; gap: 20px; padding: clamp(18px, 3vw, 32px); border-radius: var(--radius-lg);
   background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.28);

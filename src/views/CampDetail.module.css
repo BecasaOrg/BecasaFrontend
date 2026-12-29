@@ -16,6 +16,7 @@
 /* DATOS CLAVE: tarjetas de vidrio claro que se oscurecen al pasar el cursor */
 .keyFacts { display: grid; gap: 12px; margin-top: clamp(28px, 4vw, 44px); }
 .fact {
+  align-content: start;
   position: relative; display: grid; gap: 10px; padding: 16px 18px 18px; border-radius: var(--radius-lg); color: var(--blue);
   background: linear-gradient(135deg, #fff 0%, rgba(255,255,255,.96) 48%, rgba(226,255,110,.95) 100%); border: 1px solid rgba(255,255,255,.9);
   box-shadow: 0 18px 40px rgba(1,4,35,.28), inset 0 1px 0 #fff;
@@ -31,6 +32,7 @@
 .fact:hover .ico img { filter: brightness(0) invert(1); }
 .fact b { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; font-size: clamp(1.6rem, 1.3rem + 1vw, 2.1rem); line-height: 1; letter-spacing: .01em; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-height: 1em; }
 .fact b small { font-size: .62em; font-weight: 800; letter-spacing: .04em; }
+.fact b.factText { font-size: clamp(1.15rem, 1rem + .5vw, 1.4rem); line-height: 1.15; }
 .fact > small { font-size: var(--fs-small); font-weight: 500; line-height: 1.35; opacity: .8; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 @media (min-width: 960px) { .keyFacts { grid-template-columns: repeat(3, 1fr); } }
 

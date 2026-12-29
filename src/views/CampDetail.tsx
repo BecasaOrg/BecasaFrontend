@@ -7,32 +7,29 @@ import Experience from '../components/Experience'
 import Video from '../components/Video'
 import PersonCard from '../components/PersonCard'
 import { FaqModal, TermsModal } from '../components/TextModals'
-import { benefits, camps, pastCoaches, cop, differentiator, foundation, img, organizers, stats } from '../data/becasa'
+import { benefits, pastCoaches, cop, differentiator, foundation, img, organizers, stats, type Camp } from '../data/becasa'
 import { waLink } from '../data/asa'
 import { campStatus, tierState, useSession } from '../lib/app'
 import { useAutoRail } from '../lib/rail'
-import Soon from './Soon'
 import { FoundationCarousel, Photo } from '../components/SiteBlocks'
 
 /** Convierte **negritas** del contenido en <strong>. */
 const rich = (t: string): ReactNode[] => t.split(/\*\*(.+?)\*\*/g).map((x, k) => (k % 2 ? <strong key={k}>{x}</strong> : x))
 
-export default function CampDetail({ slug }: { slug: string }) {
-  const camp = camps.find(c => c.slug === slug)
+export default function CampDetail({ camp }: { camp: Camp }) {
   const user = useSession()
   const [org, setOrg] = useState<number | null>(null)
   const [faq, setFaq] = useState(false)
   const [tos, setTos] = useState(false)
   const [route, setRoute] = useState(0)
   const [main, setMain] = useState(0)
-  if (!camp) return <Soon />
   const r = camp.routes[route]
   // La foto elegida pasa a ser la grande; las demás quedan como miniaturas (máximo 4).
   const ordered = [main, ...r.photos.map((_, k) => k).filter(k => k !== main)].slice(0, 5).map(k => ({ ph: r.photos[k], k }))
   const st = campStatus(camp)
   // Con perfil: va directo a la inscripción del evento. Sin perfil: primero crea el perfil.
   const regHref = user ? `/becasa/registrate?camp=${camp.slug}` : `/becasa/crea-tu-perfil?camp=${camp.slug}`
-  const regLabel = 'Inscribirse'
+  const open = st.kind === 'open'
 
   return (
     <>
@@ -40,28 +37,27 @@ export default function CampDetail({ slug }: { slug: string }) {
         <img src={img('slider/slide13.webp')} alt="" fetchPriority="high" />
         <div className={`container ${s.heroInner}`}>
           <nav className={s.crumbs} aria-label="Ruta de navegación"><a href="/becasa">BECASA Camp</a><span aria-hidden="true">/</span><span>{camp.city}</span></nav>
-          <h1 id="camp-title" className={`display ${s.title}`}>BECASA Camp 2026<span>{camp.sport} · {camp.city}</span></h1>
+          <h1 id="camp-title" className={`display ${s.title}`}>BECASA Camp {camp.year}<span>{camp.sport} · {camp.city}</span></h1>
           <p className={s.lead}>Tu talento no es suficiente si no sabes qué hacer con él. BECASA CAMP te da la claridad, la mentoría y las herramientas para convertirlo en un camino real donde puedes combinar la academia y el deporte.</p>
           <div className={s.actions}>
-            <LinkButton href={regHref}>{regLabel}</LinkButton>
+            {open ? <LinkButton href={regHref}>Inscribirse</LinkButton> : <Pill tone="lime">{st.label}</Pill>}
             <LinkButton variant="light" href="/becasa#campamentos">Ver campamentos</LinkButton>
           </div>
 
           <div className={s.keyFacts}>
             <div className={s.fact}>
               <div className={s.factTop}><span className={s.factLabel}>Fecha</span><span className={s.ico}><img src={img('icons/fecha.svg')} alt="" /></span></div>
-              <b>7 – 8 <small>NOV</small></b>
+              <b>{camp.dates.days} <small>{camp.dates.month.toUpperCase()}</small></b>
               <small>{camp.dates.long}</small>
             </div>
             <div className={s.fact}>
               <div className={s.factTop}><span className={s.factLabel}>Lugar</span><span className={s.ico}><img src={img('icons/lugar.svg')} alt="" /></span></div>
-              <b>{camp.venue.short ?? camp.venue.name}</b>
-              <small>{camp.venue.name} · {camp.venue.city}</small>
+              <b>{camp.city}</b>
+              <small>{[camp.venue.name, camp.venue.city].filter(Boolean).join(' · ')}</small>
             </div>
             <div className={s.fact}>
               <div className={s.factTop}><span className={s.factLabel}>Hora</span><span className={s.ico}><img src={img('icons/hora.svg')} alt="" /></span></div>
-              <b>{camp.hours ?? <Pending />}</b>
-              <small>Sábado 7 y domingo 8, 7:00 a. m. a 5:00 p. m.</small>
+              <b className={s.factText}>{camp.hours ?? <Pending />}</b>
             </div>
           </div>
         </div>
@@ -71,7 +67,7 @@ export default function CampDetail({ slug }: { slug: string }) {
       <section className={s.section} aria-labelledby="rutas-title">
         <div className="container">
           <p className={s.kick}>Rutas</p>
-          <h2 id="rutas-title" className={`display ${s.sectionTitle}`}>Dos rutas, mismo evento</h2>
+          <h2 id="rutas-title" className={`display ${s.sectionTitle}`}>{camp.routes.length > 1 ? 'Dos rutas, mismo evento' : camp.routes[0].name}</h2>
           <div className={s.routes}>
             <div className={s.routeText}>
               <div role="tablist" aria-label="Rutas" className={s.routeTabs}>
@@ -144,7 +140,7 @@ export default function CampDetail({ slug }: { slug: string }) {
                     <div className={s.priceValue}>
                       <small>Valor por atleta</small>
                       <p className={s.tierPrice}>{cop(t.amount)}<small>COP</small></p>
-                      <LinkButton href={regHref}>Inscribirse</LinkButton>
+                      {open && ts === 'active' && <LinkButton href={regHref}>Inscribirse</LinkButton>}
                     </div>
                   </article>
                 )
@@ -159,7 +155,7 @@ export default function CampDetail({ slug }: { slug: string }) {
       <section className={s.section} aria-labelledby="incluye-title">
         <div className="container">
           <h2 id="incluye-title" className={`display ${s.sectionTitle}`}>Qué más tendrás</h2>
-          <p className={s.sectionLead}>Además de las actividades formativas y deportivas, los participantes del BECASA CAMP 2026 recibirán una serie de recursos y experiencias diseñadas para enriquecer su participación y acompañar su proceso como estudiantes-atletas.</p>
+          <p className={s.sectionLead}>Además de las actividades formativas y deportivas, los participantes del BECASA CAMP {camp.year} recibirán una serie de recursos y experiencias diseñadas para enriquecer su participación y acompañar su proceso como estudiantes-atletas.</p>
           <ul className={s.benefits}>
             {benefits.map(b => <li key={b.name}><span className={s.bIco}><img src={img('icons/' + b.icon)} alt="" /></span><b>{b.name}</b><p>{b.text}</p></li>)}
           </ul>

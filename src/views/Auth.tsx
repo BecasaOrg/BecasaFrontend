@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type R
 import s from './Auth.module.css'
 import { Button, Modal, LinkButton, Icon } from '../components/ui/ui'
 import { TermsModal } from '../components/TextModals'
-import { camps, img, sports } from '../data/becasa'
-import { auth, go, campStatus, useSession, useSessionLoaded, apiCampFor, GENDER_TO_API, LEVEL_TO_API, type Athlete } from '../lib/app'
+import { img, sports, type Camp } from '../data/becasa'
+import { auth, go, campStatus, useSession, useSessionLoaded, GENDER_TO_API, LEVEL_TO_API, type Athlete } from '../lib/app'
 import { login, register, getCountries, getStates, getCities, getApiCamps, registerToCamp, checkCoupon } from '../app/actions'
+import { campBySlug } from '../lib/camps'
 import type { ApiCamp, ApiPlace, Coupon } from '../lib/types'
 
 type Mode = 'registro' | 'ingresar' | 'datos'
@@ -179,7 +180,9 @@ const eventFields: { key: keyof Athlete; label: string; group?: string }[] = [
 const filled = (v: unknown) => (Array.isArray(v) ? v.length > 0 : !!String(v ?? '').trim())
 
 export default function Auth({ mode, camp: campSlug, redirect, googleError }: { mode: Mode; camp?: string; redirect?: string; googleError?: boolean }) {
-  const camp = camps.find(c => c.slug === campSlug)
+  // Campamento elegido (?camp=ciudad-id), leído del backoffice. undefined: cargando; null: no existe o no cargó.
+  const [found, setFound] = useState<Camp | null | undefined>(campSlug ? undefined : null)
+  const camp = found ?? undefined
   const user = useSession()
   const loaded = useSessionLoaded()
   // Ubicaciones (backend): país → departamento → ciudad
@@ -188,8 +191,7 @@ export default function Auth({ mode, camp: campSlug, redirect, googleError }: { 
   const [cities, setCities] = useState<ApiPlace[]>([])
   const [countryId, setCountryId] = useState('')
   const [stateId, setStateId] = useState('')
-  // Inscripción: campamento del backend, archivo de EPS, cupón y cuotas
-  const [apiCamps, setApiCamps] = useState<ApiCamp[] | null>(null)
+  // Inscripción: archivo de EPS, cupón y cuotas
   const [epsFile, setEpsFile] = useState<File | null>(null)
   const [coupon, setCoupon] = useState<Coupon | null>(null)
   const [couponMsg, setCouponMsg] = useState('')
@@ -214,13 +216,13 @@ export default function Auth({ mode, camp: campSlug, redirect, googleError }: { 
     if (stateId) getCities(Number(stateId)).then(setCities).catch(() => {})
   }, [stateId])
   useEffect(() => {
-    if (mode === 'datos' && user) getApiCamps().then(setApiCamps).catch(() => setApiCamps([]))
-  }, [mode, user])
+    if (campSlug) getApiCamps().then(l => setFound(campBySlug(l, campSlug) ?? null)).catch(() => setFound(null))
+  }, [campSlug])
   // Con sesión iniciada no tiene sentido mostrar "crear perfil" o "ingresar".
   useEffect(() => {
-    if (loaded && user && mode !== 'datos') go(camp ? `/becasa/registrate?camp=${camp.slug}` : redirect ?? '/dashboard')
-  }, [loaded, user, mode, camp, redirect])
-  const after = () => go(camp ? `/becasa/registrate?camp=${camp.slug}` : redirect ?? '/dashboard')
+    if (loaded && user && mode !== 'datos') go(campSlug ? `/becasa/registrate?camp=${campSlug}` : redirect ?? '/dashboard')
+  }, [loaded, user, mode, campSlug, redirect])
+  const after = () => go(campSlug ? `/becasa/registrate?camp=${campSlug}` : redirect ?? '/dashboard')
   const [errors, setErrors] = useState<Errors>(googleError ? { general: 'No pudimos ingresar con Google. Intenta de nuevo o usa tu correo.' } : {})
   const [loading, setLoading] = useState(false)
   const [tos, setTos] = useState<'cuenta' | 'evento' | null>(null)
@@ -280,7 +282,7 @@ export default function Auth({ mode, camp: campSlug, redirect, googleError }: { 
   /* ---------- 2. Inscripción al evento (solo lo que falta) ---------- */
   const missing = user ? eventFields.filter(f => !filled(user[f.key])) : eventFields
   const has = (k: keyof Athlete) => missing.some(m => m.key === k)
-  const alreadyIn = !!(user && camp && user.registrations.includes(camp.slug))
+  const alreadyIn = !!(user && camp && user.apiRegistrations.some(r => Number(r.camp_id) === camp.id))
 
   async function onEvent(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -295,16 +297,15 @@ export default function Auth({ mode, camp: campSlug, redirect, googleError }: { 
     })
     if (has('acudienteTel') && val('acudienteTel') && val('acudienteTel').replace(/\D/g, '').length < 7) er.acudienteTel = 'El celular del acudiente parece incompleto.'
     if (has('acudienteMail') && val('acudienteMail') && !emailOk(val('acudienteMail'))) er.acudienteMail = 'Revisa el formato del correo.'
-    if (user?.birth && camp) { const a = age(user.birth); if (a < 11 || a > 25) er.edad = `BECASA Camp es para atletas de 11 a 25 años. Según tu perfil tienes ${a}.` }
+    if (user?.birth && camp) { const a = age(user.birth); const { min = 11, max = 25 } = camp.ages; if (a < min || a > max) er.edad = `Este campamento es para atletas de ${min} a ${max} años. Según tu perfil tienes ${a}.` }
     if (!acceptedEvent) er.termsEvent = 'Debes aceptar las políticas y condiciones del evento.'
     setErrors(er)
     if (Object.keys(er).length) { focusFirst(er); return }
-    const apiCamp = camp && apiCamps ? apiCampFor(camp.slug, apiCamps) : undefined
-    if (!apiCamp) { const e2 = { general: 'Las inscripciones de este campamento aún no están abiertas en el sistema. Escríbenos por WhatsApp y te ayudamos.' }; setErrors(e2); return }
+    if (!camp || campStatus(camp).kind !== 'open') { const e2 = { general: 'Las inscripciones de este campamento no están abiertas. Escríbenos por WhatsApp y te ayudamos.' }; setErrors(e2); return }
     // Valor de cada dato: lo que escribió ahora o lo que ya estaba en su perfil.
     const pick = (k: keyof Athlete) => (has(k) ? val(k) : String((user?.[k] as string | undefined) ?? ''))
     const body = new FormData()
-    body.set('camp_id', String(apiCamp.id))
+    body.set('camp_id', String(camp.id))
     body.set('identification_number', pick('documento'))
     body.set('years_experience', pick('experiencia'))
     body.set('position', (has('posicion') ? f.getAll('posicion').map(String) : user?.posicion ?? []).join(', '))
@@ -335,8 +336,8 @@ export default function Auth({ mode, camp: campSlug, redirect, googleError }: { 
   const st = camp ? campStatus(camp) : null
 
   // La inscripción requiere perfil.
-  if (!loaded && mode === 'datos') {
-    return <section className={s.page}><div className="container" style={{ maxWidth: 640 }}><div className={s.card}><p className={s.sub} role="status"><span className={s.spinner} /> Cargando tu perfil…</p></div></div></section>
+  if (mode === 'datos' && (!loaded || (user && found === undefined))) {
+    return <section className={s.page}><div className="container" style={{ maxWidth: 640 }}><div className={s.card}><p className={s.sub} role="status"><span className={s.spinner} /> Cargando…</p></div></div></section>
   }
   if (mode === 'datos' && !user) {
     return (
@@ -346,9 +347,23 @@ export default function Auth({ mode, camp: campSlug, redirect, googleError }: { 
             <h1 className={s.h1Card}>Primero crea tu perfil</h1>
             <p className={s.sub}>Para inscribirte a un evento necesitas un perfil de atleta. Te toma 3 minutos y luego solo te pediremos los datos del evento.</p>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-              <LinkButton href={`/becasa/crea-tu-perfil?camp=${campSlug ?? ''}`}>Crear perfil</LinkButton>
-              <span className={s.haveAccount}>¿Ya tienes cuenta? <a href={`/becasa/login?camp=${campSlug ?? ''}`}>Ingresa</a></span>
+              <LinkButton href={`/becasa/crea-tu-perfil${campSlug ? `?camp=${campSlug}` : ''}`}>Crear perfil</LinkButton>
+              <span className={s.haveAccount}>¿Ya tienes cuenta? <a href={`/becasa/login${campSlug ? `?camp=${campSlug}` : ''}`}>Ingresa</a></span>
             </div>
+          </div>
+        </div>
+      </section>
+    )
+  }
+  // Sin campamento elegido, o con las inscripciones cerradas: no se muestra el formulario.
+  if (mode === 'datos' && !done && (!camp || st?.kind !== 'open')) {
+    return (
+      <section className={s.page}>
+        <div className="container" style={{ maxWidth: 640 }}>
+          <div className={s.card} style={{ display: 'grid', gap: 14, justifyItems: 'start' }}>
+            <h1 className={s.h1Card}>{camp ? camp.title : 'Elige tu campamento'}</h1>
+            <p className={s.sub}>{camp && st ? `${st.label}. Mira los demás campamentos disponibles.` : 'No encontramos ese campamento. Mira los que están disponibles e inscríbete desde ahí.'}</p>
+            <LinkButton href="/becasa#campamentos">Ver campamentos</LinkButton>
           </div>
         </div>
       </section>
@@ -362,14 +377,14 @@ export default function Auth({ mode, camp: campSlug, redirect, googleError }: { 
         <aside className={s.aside}>
           <h1>{title}</h1>
           {mode === 'registro' && <p>Tu perfil es tu cuenta en ASA: con él te inscribes a eventos, recibes las instrucciones de pago y, después del campamento, tu Scorecard ASA.</p>}
-          {mode === 'datos' && <p className={s.welcome}>Bienvenido al evento de voleibol con más proyección en Colombia.</p>}
+          {mode === 'datos' && <p className={s.welcome}>Bienvenido al evento de {camp?.sport.toLowerCase() ?? 'deporte'} con más proyección en Colombia.</p>}
           {mode === 'datos' && <p>Ya tenemos tus datos del perfil. Aquí solo completas lo que pide el campamento; todo queda guardado en tu perfil para la próxima vez.</p>}
           {camp && st && (
             <div className={s.campBox}>
               <small>{mode === 'datos' ? 'Evento' : 'Después te inscribes en'}</small>
-              <b>BECASA Camp 2026 · {camp.city}</b>
+              <b>{camp.title}</b>
               <span><b className={s.k}>Fecha:</b> {camp.dates.long}</span>
-              <span><b className={s.k}>Lugar:</b> {camp.venue.name} · {camp.venue.city}</span>
+              <span><b className={s.k}>Lugar:</b> {[camp.venue.name, camp.venue.city].filter(Boolean).join(' · ')}</span>
               {camp.hours && <span><b className={s.k}>Hora:</b> {camp.hours}</span>}
               <span>{st.label}</span>
             </div>
@@ -425,7 +440,7 @@ export default function Auth({ mode, camp: campSlug, redirect, googleError }: { 
                   {err('terms') && <span className={s.err} role="alert">{err('terms')}</span>}
                 </div>
                 <div className={s.submitRow}>
-                  <span className={s.haveAccount}>¿Ya tienes cuenta? <a href={`/becasa/login${camp ? `?camp=${camp.slug}` : ''}`}>Ingresa</a></span>
+                  <span className={s.haveAccount}>¿Ya tienes cuenta? <a href={`/becasa/login${campSlug ? `?camp=${campSlug}` : ''}`}>Ingresa</a></span>
                   <Button type="submit" disabled={loading} aria-busy={loading}>{loading ? <><span className={s.spinner} /> Creando…</> : camp ? 'Crear perfil y continuar' : 'Crear perfil'}</Button>
                 </div>
               </form>

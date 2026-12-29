@@ -11,73 +11,59 @@ export const img = (p: string) => `/img/${p}`
 
 export type PriceTier = { name: string; amount: number; from: string; to: string; label: string }
 
+type RoutePhotos = { src: string; alt: string }[]
+/** Campamento tal como lo muestra el sitio. Se arma con los datos del backoffice en `src/lib/camps.ts`. */
 export type Camp = {
+  id: number
   slug: string
+  name: string
   sport: string
   city: string
   title: string
-  dates: { start: string; end: string; label: string; long: string }
-  venue: { name: string; short?: string; address?: string; city: string }
+  year: string
+  dates: { start: string; end: string; days: string; month: string; label: string; long: string }
+  venue: { name: string; city: string }
   hours?: string
-  routes: { name: string; ages: string; agesShort: string; text: string; photos: { src: string; alt: string }[] }[]
+  ages: { min?: number; max?: number }
+  routes: { name: string; ages: string; agesShort: string; text: string; photos: RoutePhotos }[]
+  /** Cupos disponibles. */
   seats?: number
   registration: { opens: string; closes: string }
   prices: PriceTier[]
-  pending: string[] // campos que faltan confirmar
 }
 
-export const camps: Camp[] = [
+/** Textos y fotos de cada ruta. Un campamento muestra las rutas que caben en su rango de edad. */
+export const campRoutes: { name: string; min: number; max: number; text: string; photos: RoutePhotos }[] = [
   {
-    slug: 'bucaramanga',
-    sport: 'Voleibol',
-    city: 'Bucaramanga',
-    title: 'BECASA Camp 2026 · Bucaramanga',
-    dates: {
-      start: '2026-11-07',
-      end: '2026-11-08',
-      label: '7 y 8 nov',
-      long: 'Sábado 7 y domingo 8 de noviembre de 2026',
-    },
-    venue: { name: 'Lugar por confirmar', short: 'Por confirmar', city: 'Bucaramanga, Santander' },
-    hours: '7 am – 5 pm',
-    routes: [
-      {
-        name: 'Ruta Discovery',
-        ages: '11 a 14 años',
-        agesShort: '11/14',
-        photos: [
-          { src: img('becasa/discovery-1.webp'), alt: 'Atleta de la Ruta Discovery sonriendo en la cancha' },
-          { src: img('becasa/discovery-2.webp'), alt: 'Atletas de la Ruta Discovery celebrando juntas' },
-          { src: img('becasa/discovery-3.webp'), alt: 'Atleta de la Ruta Discovery con su entrenador' },
-          { src: img('becasa/discovery-4.webp'), alt: 'Atleta de la Ruta Discovery con el balón' },
-          { src: img('becasa/discovery-5.webp'), alt: 'Atleta de la Ruta Discovery recibiendo el balón' },
-          { src: img('becasa/discovery-6.webp'), alt: 'Atleta de la Ruta Discovery en un ejercicio de recepción' },
-        ],
-        text: 'Atletas en etapa de formación. Primer contacto con el entrenamiento técnico, el aula BECASA y la vida del estudiante-atleta.',
-      },
-      {
-        name: 'Ruta Performance',
-        ages: '15 a 25 años',
-        agesShort: '15/25',
-        photos: [
-          { src: img('becasa/performance-1.webp'), alt: 'Atletas de la Ruta Performance con su certificado' },
-          { src: img('becasa/performance-2.webp'), alt: 'Atletas de la Ruta Performance en la red' },
-          { src: img('becasa/performance-3.webp'), alt: 'Atletas de la Ruta Performance posando juntas' },
-          { src: img('becasa/performance-4.webp'), alt: 'Atletas de la Ruta Performance antes del partido' },
-          { src: img('becasa/performance-5.webp'), alt: 'Grupo de la Ruta Performance al cierre del campamento' },
-        ],
-        text: 'Atletas en etapa de rendimiento. Evaluación, showcase frente a coaches y trabajo de perfil para contactar universidades.',
-      },
+    name: 'Ruta Discovery',
+    min: 11, max: 14,
+    photos: [
+      { src: img('becasa/discovery-1.webp'), alt: 'Atleta de la Ruta Discovery sonriendo en la cancha' },
+      { src: img('becasa/discovery-2.webp'), alt: 'Atletas de la Ruta Discovery celebrando juntas' },
+      { src: img('becasa/discovery-3.webp'), alt: 'Atleta de la Ruta Discovery con su entrenador' },
+      { src: img('becasa/discovery-4.webp'), alt: 'Atleta de la Ruta Discovery con el balón' },
+      { src: img('becasa/discovery-5.webp'), alt: 'Atleta de la Ruta Discovery recibiendo el balón' },
+      { src: img('becasa/discovery-6.webp'), alt: 'Atleta de la Ruta Discovery en un ejercicio de recepción' },
     ],
-    seats: undefined,
-    registration: { opens: '2026-10-12', closes: '2026-11-06' },
-    prices: [
-      { name: 'Registro regular', amount: 497000, from: '2026-10-12', to: '2026-10-31', label: '12 al 31 de octubre' },
-      { name: 'Registro extraordinario', amount: 549000, from: '2026-11-01', to: '2026-11-06', label: '1 al 6 de noviembre' },
+    text: 'Atletas en etapa de formación. Primer contacto con el entrenamiento técnico, el aula BECASA y la vida del estudiante-atleta.',
+  },
+  {
+    name: 'Ruta Performance',
+    min: 15, max: 25,
+    photos: [
+      { src: img('becasa/performance-1.webp'), alt: 'Atletas de la Ruta Performance con su certificado' },
+      { src: img('becasa/performance-2.webp'), alt: 'Atletas de la Ruta Performance en la red' },
+      { src: img('becasa/performance-3.webp'), alt: 'Atletas de la Ruta Performance posando juntas' },
+      { src: img('becasa/performance-4.webp'), alt: 'Atletas de la Ruta Performance antes del partido' },
+      { src: img('becasa/performance-5.webp'), alt: 'Grupo de la Ruta Performance al cierre del campamento' },
     ],
-    pending: ['cupos', 'lugar'],
+    text: 'Atletas en etapa de rendimiento. Evaluación, showcase frente a coaches y trabajo de perfil para contactar universidades.',
   },
 ]
+
+/** Último día en que se muestran la ventana emergente y los banners: las imágenes anuncian "noviembre 7 y 8". Al cambiar las imágenes, actualiza la fecha. */
+export const PROMO_UNTIL = '2026-11-08'
+export const promoActive = () => Date.now() <= Date.parse(PROMO_UNTIL + 'T23:59:59-05:00')
 
 /** Deportes de los campamentos. `active: false` = archivado (no se muestra). Para habilitar uno, cambia a true. */
 export const allSports: { name: string; active: boolean }[] = [
